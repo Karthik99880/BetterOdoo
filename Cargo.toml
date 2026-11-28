@@ -2,6 +2,7 @@
 name = "better-odoo"
 version = "0.2.0"
 edition = "2024"
+license = "MPL-2.0"
 
 [dependencies]
 gpui = { git = "https://github.com/zed-industries/zed", rev = "ed8dc1b6ca115f3ce70117ebb448dfb61ea030bf" }
