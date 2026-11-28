@@ -67,6 +67,7 @@ pub struct NewTaskInput {
     pub user_ids: Vec<i64>,
     pub tag_ids: Vec<i64>,
     pub partner_id: Option<i64>,
+    pub parent_id: Option<i64>,
 }
 
 #[derive(Clone, Debug)]
@@ -309,6 +310,28 @@ impl Odoo {
         Ok(me)
     }
 
+    pub fn uid(&self) -> i64 {
+        self.uid
+    }
+
+    pub fn whoami(&self) -> Result<Value> {
+        let rows = self.call(
+            "res.users",
+            "read",
+            json!({"ids": [self.uid], "fields": ["name", "login", "email", "company_id"]}),
+        )?;
+        let u = &rows[0];
+        Ok(json!({
+            "user_id": self.uid,
+            "partner_id": self.partner_id,
+            "name": u["name"],
+            "login": u["login"],
+            "email": u["email"],
+            "company": m2o(&u["company_id"]),
+            "odoo": self.version().ok(),
+        }))
+    }
+
     pub fn workspace(&self) -> String {
         subdomain(&self.url)
     }
@@ -405,17 +428,34 @@ impl Odoo {
     }
 
     pub fn tasks(&self, domain: Value) -> Result<Vec<Task>> {
-        self.read_tasks(domain, false)
+        self.read_tasks(domain, false, None)
+    }
+
+    pub fn search_tasks(&self, domain: Value, limit: usize) -> Result<Vec<Task>> {
+        self.read_tasks(domain, false, Some(limit))
+    }
+
+    pub fn task_by_id(&self, id: i64) -> Result<Task> {
+        self.tasks(json!([["id", "=", id]]))?
+            .into_iter()
+            .next()
+            .ok_or_else(|| anyhow!("No task with id {id}, or you can’t see it."))
     }
 
     pub fn todos(&self) -> Result<Vec<Task>> {
         self.read_tasks(
             json!([["project_id", "=", false], ["parent_id", "=", false]]),
             true,
+            None,
         )
     }
 
-    fn read_tasks(&self, domain: Value, personal_stage: bool) -> Result<Vec<Task>> {
+    fn read_tasks(
+        &self,
+        domain: Value,
+        personal_stage: bool,
+        limit: Option<usize>,
+    ) -> Result<Vec<Task>> {
         let fields = [
             "name",
             "project_id",
@@ -430,11 +470,11 @@ impl Odoo {
         ];
         let query = |extra: &[&str]| {
             let fields: Vec<&str> = fields.iter().chain(extra).copied().collect();
-            self.call(
-                "project.task",
-                "search_read",
-                json!({"domain": domain, "fields": fields, "order": "priority desc, date_deadline asc"}),
-            )
+            let mut kw = json!({"domain": domain, "fields": fields, "order": "priority desc, date_deadline asc"});
+            if let Some(n) = limit {
+                kw["limit"] = json!(n);
+            }
+            self.call("project.task", "search_read", kw)
         };
         let rows = if personal_stage {
             try_odoo_fallback(
@@ -664,6 +704,10 @@ impl Odoo {
         self.read_timesheets(json!([["project_id", "!=", false]]), Some(200))
     }
 
+    pub fn timesheets_where(&self, domain: Value, limit: usize) -> Result<Vec<Timesheet>> {
+        self.read_timesheets(domain, Some(limit))
+    }
+
     fn read_timesheets(&self, domain: Value, limit: Option<usize>) -> Result<Vec<Timesheet>> {
         let mut kw = json!({
             "domain": domain,
@@ -868,7 +912,7 @@ impl Odoo {
         self.write(&[task], json!({"priority": if high { "1" } else { "0" }}))
     }
 
-    pub fn create_task(&self, input: &NewTaskInput) -> Result<()> {
+    pub fn create_task(&self, input: &NewTaskInput) -> Result<i64> {
         let assignees = if input.user_ids.is_empty() {
             vec![self.uid]
         } else {
@@ -884,14 +928,7 @@ impl Odoo {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            let body = format!(
-                "<p>{}</p>",
-                desc.replace('&', "&amp;")
-                    .replace('<', "&lt;")
-                    .replace('>', "&gt;")
-                    .replace('\n', "<br>")
-            );
-            vals["description"] = json!(body);
+            vals["description"] = json!(paragraphs(desc));
         }
         if let Some(p) = input.project_id {
             vals["project_id"] = json!(p);
@@ -911,8 +948,15 @@ impl Odoo {
         if let Some(partner) = input.partner_id {
             vals["partner_id"] = json!(partner);
         }
-        self.call("project.task", "create", json!({"vals_list": [vals]}))?;
-        Ok(())
+        if let Some(parent) = input.parent_id {
+            vals["parent_id"] = json!(parent);
+        }
+        let made = self.call("project.task", "create", json!({"vals_list": [vals]}))?;
+        made.as_array()
+            .and_then(|a| a.first())
+            .unwrap_or(&made)
+            .as_i64()
+            .ok_or_else(|| anyhow!("Odoo didn’t return the new task’s id"))
     }
 
     pub fn employees(&self) -> Result<Vec<Employee>> {
@@ -1030,6 +1074,17 @@ impl Odoo {
         self.call("project.task", "write", json!({"ids": ids, "vals": vals}))?;
         Ok(())
     }
+}
+
+// Escapes plain text into the HTML Odoo stores for descriptions.
+pub fn paragraphs(text: &str) -> String {
+    format!(
+        "<p>{}</p>",
+        text.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+            .replace('\n', "<br>")
+    )
 }
 
 fn timesheet_vals(task: &Task, item: &WorkItem) -> Value {

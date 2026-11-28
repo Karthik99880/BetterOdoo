@@ -125,6 +125,28 @@ pub fn clear_profile_avatar() {
     }
 }
 
+pub fn read(name: &str) -> Option<String> {
+    let text = fs::read_to_string(path(name)?).ok()?;
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
+// Writes a small settings file; `private` keeps it readable by this user only.
+pub fn write(name: &str, value: &str, private: bool) {
+    let Some(p) = path(name) else { return };
+    if let Some(dir) = p.parent() {
+        fs::create_dir_all(dir).ok();
+    }
+    fs::write(&p, value).ok();
+    #[cfg(unix)]
+    if private {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&p, fs::Permissions::from_mode(0o600)).ok();
+    }
+    #[cfg(not(unix))]
+    let _ = private;
+}
+
 pub fn model() -> Option<String> {
     let name = fs::read_to_string(path("model")?).ok()?;
     let name = name.trim();

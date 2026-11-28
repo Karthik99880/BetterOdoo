@@ -241,7 +241,7 @@ impl Store {
         cx.spawn(async move |this, cx| {
             let r = cx
                 .background_executor()
-                .spawn(async move { o.create_task(&input) })
+                .spawn(async move { o.create_task(&input).map(|_| ()) })
                 .await
                 .map_err(|e| SharedString::from(e.to_string()));
             this.update(cx, |this, cx| {

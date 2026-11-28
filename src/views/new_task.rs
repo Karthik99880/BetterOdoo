@@ -425,6 +425,7 @@ impl NewTask {
             user_ids: self.assignees.iter().map(|(id, _)| *id).collect(),
             tag_ids: self.selected_tags.clone(),
             partner_id: self.customer.as_ref().map(|(id, _)| *id),
+            parent_id: None,
         };
         self.busy = true;
         self.notice = None;
