@@ -102,7 +102,8 @@ impl TaskPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let has_subs = !self.store.read(cx).children_of(id).is_empty();
+        let has_subs = !self.store.read(cx).children_of(id).is_empty()
+            || !crate::mcp::drafts::for_task(id).is_empty();
         let project = self.store.read(cx).task(id).map(|t| t.project_id);
         self.id = id;
         self.project_label = project_label;

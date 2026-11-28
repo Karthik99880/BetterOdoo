@@ -2,6 +2,7 @@ use super::ChildEvent;
 use crate::components::{Button, Card, Checkbox, DatePicker, Field, Tint, Variant, icon, kbd};
 use crate::format::{hours, hours_text, parse_hours};
 use crate::input::{InputEvent, TextInput};
+use crate::mcp::drafts;
 use crate::odoo::WorkItem;
 use crate::scale::px;
 use crate::store::Store;
@@ -29,6 +30,7 @@ pub struct EntryEditor {
     refine: Option<Entity<TextInput>>,
     drafts: Vec<Draft>,
     from_ai: bool,
+    proposal: Option<u64>,
     busy: bool,
     error: Option<SharedString>,
 }
@@ -46,6 +48,7 @@ impl EntryEditor {
             refine: None,
             drafts: Vec::new(),
             from_ai: false,
+            proposal: None,
             busy: false,
             error: None,
         }
@@ -68,6 +71,7 @@ impl EntryEditor {
         self.composer = None;
         self.refine = None;
         self.drafts.clear();
+        self.proposal = None;
         self.busy = false;
         self.error = None;
         cx.notify();
@@ -110,6 +114,32 @@ impl EntryEditor {
             window.focus(&c.focus_handle(cx), cx);
         }
         cx.notify();
+    }
+
+    pub fn load_proposal(
+        &mut self,
+        id: u64,
+        items: &[WorkItem],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.composer = None;
+        self.refine = None;
+        self.from_ai = false;
+        self.error = None;
+        self.drafts = items
+            .iter()
+            .map(|i| self.make_draft(i, window, cx))
+            .collect();
+        self.proposal = Some(id);
+        cx.notify();
+    }
+
+    fn discard_proposal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(id) = self.proposal {
+            drafts::discard(id);
+        }
+        self.dismiss(window, cx);
     }
 
     pub fn open_manual(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -414,6 +444,9 @@ impl EntryEditor {
                 match r {
                     Ok(()) => {
                         let (n, logged) = summary;
+                        if let Some(id) = this.proposal {
+                            drafts::discard(id);
+                        }
                         this.reset(cx);
                         this.store.update(cx, |s, cx| {
                             s.status = format!(
@@ -540,7 +573,9 @@ impl EntryEditor {
                 None => d.flex_1().pl(px(2.)),
             }
         };
-        let (title, badge, tint) = if self.from_ai {
+        let (title, badge, tint) = if self.proposal.is_some() {
+            ("Agent suggestion", "Unsaved · review & edit", Tint::Ai)
+        } else if self.from_ai {
             ("AI draft", "Unsaved · review & edit", Tint::Ai)
         } else {
             ("New sub-tasks", "Unsaved draft", Tint::Neutral)
@@ -641,7 +676,11 @@ impl EntryEditor {
                     .gap(px(10.))
                     .pt(px(12.))
                     .border_t_1()
-                    .border_color(rgb(if self.from_ai { AI_BORDER } else { ROW_RULE }))
+                    .border_color(rgb(if self.from_ai || self.proposal.is_some() {
+                        AI_BORDER
+                    } else {
+                        ROW_RULE
+                    }))
                     .child(
                         div()
                             .id("draft-add")
@@ -672,7 +711,7 @@ impl EntryEditor {
                             .gap(px(8.))
                             .child(Button::new("discard", "Discard").on_click(cx.listener(
                                 |this, _: &ClickEvent, window, cx| {
-                                    this.dismiss(window, cx);
+                                    this.discard_proposal(window, cx);
                                 },
                             )))
                             .child(

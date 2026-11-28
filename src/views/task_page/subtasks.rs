@@ -1,9 +1,10 @@
 use super::ChildEvent;
 use super::entries::EntryEditor;
-use crate::components::{Checkbox, GhostInput, icon, tag};
+use crate::components::{Button, Card, Checkbox, GhostInput, Tint, Variant, icon, tag};
 use crate::date;
-use crate::format::stage_tone;
+use crate::format::{hours, plural, stage_tone};
 use crate::input::{InputEvent, TextInput};
+use crate::mcp::drafts::{self, Proposal};
 use crate::odoo::{Task, WorkItem};
 use crate::scale::px;
 use crate::store::Store;
@@ -120,6 +121,60 @@ impl SubtaskList {
         .detach();
     }
 
+    fn suggestion(&self, p: Proposal, cx: &mut Context<Self>) -> Card {
+        let id = p.id;
+        let logged: f64 = p.items.iter().map(|i| i.hours).sum();
+        let mut names = p
+            .items
+            .iter()
+            .take(3)
+            .map(|i| i.name.as_str())
+            .collect::<Vec<_>>()
+            .join(" · ");
+        if p.items.len() > 3 {
+            names.push_str(" …");
+        }
+        let summary = format!(
+            "{}{}",
+            plural(p.items.len(), "sub-task"),
+            if logged > 0. {
+                format!(" · {}", hours(logged))
+            } else {
+                String::new()
+            }
+        );
+        let items = p.items.clone();
+        let note = (!p.note.is_empty()).then(|| p.note.clone());
+        Card::new(summary)
+            .badge("Suggested by an agent")
+            .tint(Tint::Ai)
+            .children(note.map(|n| div().text_color(rgb(TEXT_SOFT)).child(n)))
+            .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(names))
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(8.))
+                    .child(
+                        Button::new(("suggest-discard", id as usize), "Discard").on_click(
+                            cx.listener(move |_, _: &ClickEvent, _, cx| {
+                                drafts::discard(id);
+                                cx.notify()
+                            }),
+                        ),
+                    )
+                    .child(
+                        Button::new(("suggest-review", id as usize), "Review")
+                            .variant(Variant::Primary)
+                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                                let items = items.clone();
+                                this.entries
+                                    .update(cx, |e, cx| e.load_proposal(id, &items, window, cx))
+                            })),
+                    ),
+            )
+    }
+
     fn row(&self, i: usize, s: &Task, cx: &mut Context<Self>) -> Stateful<Div> {
         let parent = self.task;
         let id = s.id;
@@ -194,6 +249,14 @@ impl Render for SubtaskList {
             .flex()
             .flex_col()
             .gap(px(12.))
+            .children(if editor_open {
+                Vec::new()
+            } else {
+                drafts::for_task(self.task)
+                    .into_iter()
+                    .map(|p| self.suggestion(p, cx))
+                    .collect()
+            })
             .when(!editor_open, |d| {
                 d.child(GhostInput::new(&self.quick, "plus"))
             })
