@@ -159,6 +159,7 @@ fn defs() -> Vec<Tool> {
                             "hours": {"type": "number", "description": "Decimal hours worked, 0 for none"},
                             "date": text("YYYY-MM-DD the work was done; default today"),
                             "done": {"type": "boolean", "description": "Suggest it as already done; default false"},
+                            "assignee_ids": ids("Suggested Odoo user ids; empty means the current user"),
                         },
                         "required": ["name"],
                     }},
@@ -181,6 +182,7 @@ fn defs() -> Vec<Tool> {
                             "hours": {"type": "number", "description": "Decimal hours worked, 0 to skip logging time"},
                             "date": text("YYYY-MM-DD the work was done; default today"),
                             "done": {"type": "boolean", "description": "Mark it done; default false"},
+                            "assignee_ids": ids("Odoo user ids; empty means the current user"),
                         },
                         "required": ["name"],
                     }},
@@ -643,7 +645,25 @@ fn work_items(a: &Value) -> Result<Vec<WorkItem>> {
                 hours,
                 date: arg_date(r, "date")?.unwrap_or_else(|| today.clone()),
                 done: arg_bool(r, "done").unwrap_or(false),
+                user_ids: work_item_assignees(r)?,
             })
+        })
+        .collect()
+}
+
+fn work_item_assignees(item: &Value) -> Result<Vec<i64>> {
+    let Some(value) = item.get("assignee_ids") else {
+        return Ok(Vec::new());
+    };
+    let ids = value
+        .as_array()
+        .ok_or_else(|| anyhow!("`assignee_ids` must be a list of positive user ids."))?;
+    ids.iter()
+        .map(|value| {
+            let id = int(value)
+                .filter(|id| *id > 0)
+                .ok_or_else(|| anyhow!("`assignee_ids` must contain positive user ids."))?;
+            Ok(id)
         })
         .collect()
 }
@@ -689,6 +709,7 @@ fn log_time(odoo: &Odoo, a: &Value) -> Result<Value> {
             hours,
             date: day.clone(),
             done: false,
+            user_ids: Vec::new(),
         },
     )?;
     Ok(json!({"task_id": task.id, "hours": hours, "date": day}))

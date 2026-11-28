@@ -112,6 +112,7 @@ fn parse_items(v: &Value, known: &str, today_iso: &str) -> Result<Vec<WorkItem>>
                     .filter(|d| date::is_valid(d))
                     .map_or(today_iso.to_string(), String::from),
                 done: i["done"].as_bool().unwrap_or(true),
+                user_ids: Vec::new(),
             })
         })
         .collect();

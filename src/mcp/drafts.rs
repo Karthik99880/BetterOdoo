@@ -48,6 +48,10 @@ fn from_json(v: &Value) -> Option<Proposal> {
                 hours: i["hours"].as_f64()?,
                 date: i["date"].as_str()?.to_string(),
                 done: i["done"].as_bool()?,
+                user_ids: i["user_ids"]
+                    .as_array()
+                    .map(|ids| ids.iter().filter_map(Value::as_i64).collect())
+                    .unwrap_or_default(),
             })
         })
         .collect::<Option<Vec<_>>>()?;
@@ -75,6 +79,7 @@ fn save(rows: &[Proposal]) {
                 "note": p.note,
                 "items": p.items.iter().map(|i| json!({
                     "name": i.name, "hours": i.hours, "date": i.date, "done": i.done,
+                    "user_ids": i.user_ids,
                 })).collect::<Vec<_>>(),
             })
         })
@@ -158,6 +163,7 @@ mod tests {
             hours: 1.5,
             date: "2026-11-28".into(),
             done: false,
+            user_ids: Vec::new(),
         }
     }
 

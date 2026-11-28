@@ -13,11 +13,30 @@ use gpui::{
     SharedString, Window, div, prelude::*, rgb,
 };
 
+fn parse_user_ids(text: &str) -> Result<Vec<i64>, String> {
+    text.split(',')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let id = part.parse::<i64>().map_err(|_| {
+                "Assignee IDs must be positive Odoo user IDs separated by commas".to_string()
+            })?;
+            if id <= 0 {
+                return Err(
+                    "Assignee IDs must be positive Odoo user IDs separated by commas".into(),
+                );
+            }
+            Ok(id)
+        })
+        .collect()
+}
+
 struct Draft {
     uid: usize,
     done: bool,
     name: Entity<TextInput>,
     hours: Entity<TextInput>,
+    user_ids: Entity<TextInput>,
     date: Entity<DatePicker>,
 }
 
@@ -189,23 +208,27 @@ impl EntryEditor {
         }
     }
 
-    fn snapshot(&self, cx: &App) -> Vec<WorkItem> {
+    fn snapshot(&self, cx: &App) -> Result<Vec<WorkItem>, String> {
         let today = date::iso(self.store.read(cx).today);
-        self.drafts
-            .iter()
-            .map(|d| WorkItem {
-                name: d.name.read(cx).text().trim().to_string(),
-                hours: parse_hours(d.hours.read(cx).text()).unwrap_or(0.),
-                date: d
-                    .date
-                    .read(cx)
-                    .value()
-                    .map(str::to_string)
-                    .unwrap_or_else(|| today.clone()),
-                done: d.done,
-            })
-            .filter(|i| !i.name.is_empty())
-            .collect()
+        let mut items = Vec::with_capacity(self.drafts.len());
+        for d in &self.drafts {
+            let name = d.name.read(cx).text().trim().to_string();
+            if !name.is_empty() {
+                items.push(WorkItem {
+                    name,
+                    hours: parse_hours(d.hours.read(cx).text()).unwrap_or(0.),
+                    date: d
+                        .date
+                        .read(cx)
+                        .value()
+                        .map(str::to_string)
+                        .unwrap_or_else(|| today.clone()),
+                    done: d.done,
+                    user_ids: parse_user_ids(d.user_ids.read(cx).text())?,
+                });
+            }
+        }
+        Ok(items)
     }
 
     fn revise(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -220,7 +243,18 @@ impl EntryEditor {
         if instruction.is_empty() || self.busy {
             return;
         }
-        let current = self.snapshot(cx);
+        let current = match self.snapshot(cx) {
+            Ok(items) => items,
+            Err(e) => {
+                self.error = Some(e.into());
+                cx.notify();
+                return;
+            }
+        };
+        let prior_assignees: Vec<(String, Vec<i64>)> = current
+            .iter()
+            .map(|item| (item.name.clone(), item.user_ids.clone()))
+            .collect();
         self.busy = true;
         self.error = None;
         cx.spawn_in(window, async move |this, cx| {
@@ -233,8 +267,16 @@ impl EntryEditor {
                 match r {
                     Ok(items) => {
                         this.drafts = items
-                            .iter()
-                            .map(|i| this.make_draft(i, window, cx))
+                            .into_iter()
+                            .map(|mut item| {
+                                if let Some((_, ids)) = prior_assignees
+                                    .iter()
+                                    .find(|(name, _)| name == &item.name)
+                                {
+                                    item.user_ids = ids.clone();
+                                }
+                                this.make_draft(&item, window, cx)
+                            })
                             .collect();
                         if let Some(r) = &this.refine {
                             r.update(cx, |i, cx| i.set_text("", cx));
@@ -333,12 +375,22 @@ impl EntryEditor {
         cx.observe(&picker, |_, _, cx| cx.notify()).detach();
         let name = field("What did you do?", item.name.clone(), cx);
         let hours = field("e.g. 1h 30m", hours_text(item.hours), cx);
+        let user_ids = field(
+            "Odoo user IDs, comma separated",
+            item.user_ids
+                .iter()
+                .map(i64::to_string)
+                .collect::<Vec<_>>()
+                .join(", "),
+            cx,
+        );
         cx.observe(&hours, |_, _, cx| cx.notify()).detach();
         Draft {
             uid,
             done: item.done,
             name,
             hours,
+            user_ids,
             date: picker,
         }
     }
@@ -350,6 +402,7 @@ impl EntryEditor {
             hours: 0.,
             date: date::iso(today),
             done: true,
+            user_ids: Vec::new(),
         };
         self.make_draft(&item, window, cx)
     }
@@ -413,6 +466,7 @@ impl EntryEditor {
                 hours,
                 date: day,
                 done: d.done,
+                user_ids: parse_user_ids(d.user_ids.read(cx).text())?,
             });
         }
         Ok(items)
@@ -614,6 +668,7 @@ impl EntryEditor {
                             .gap(px(10.))
                             .child(head(None, "Sub-task", false))
                             .child(head(Some(84.), "Time", false))
+                            .child(head(Some(160.), "Assignee IDs", false))
                             .child(head(Some(148.), "Date", false))
                             .child(head(Some(40.), "Done", true))
                             .child(div().flex_none().w(px(28.))),
@@ -626,6 +681,7 @@ impl EntryEditor {
                             .gap(px(10.))
                             .child(div().flex_1().min_w_0().child(Field::new(&d.name)))
                             .child(div().flex_none().w(px(84.)).child(Field::new(&d.hours)))
+                            .child(div().flex_none().w(px(160.)).child(Field::new(&d.user_ids)))
                             .child(div().flex_none().w(px(148.)).child(d.date.clone()))
                             .child(
                                 div()
