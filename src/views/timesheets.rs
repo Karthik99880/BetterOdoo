@@ -69,7 +69,7 @@ impl TimesheetsView {
         let filter = input("Filter timesheets…", cx);
         let task_query = input("Search tasks…", cx);
         let work_name = input("What did you work on?", cx);
-        let work_hours = input("1h 30m", cx);
+        let work_hours = input("1h 30m or 45 mins", cx);
         let root_for_cal = root.clone();
         let work_day = cx
             .new(|cx| DatePicker::new("ts-day", "Date", "Today", today, root_for_cal, window, cx));
@@ -214,7 +214,7 @@ impl TimesheetsView {
             return;
         };
         let Some(h) = parse_hours(self.work_hours.read(cx).text()).filter(|h| *h > 0.) else {
-            self.notice = Some("Enter the hours, like 1.5 or 1h 30m.".into());
+            self.notice = Some("Enter time like 45 mins, 1.5, or 1h 30m.".into());
             cx.notify();
             return;
         };

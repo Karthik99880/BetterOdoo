@@ -98,7 +98,17 @@ pub fn plural(n: usize, word: &str) -> String {
 }
 
 pub fn parse_hours(text: &str) -> Option<f64> {
-    let t = text.trim().to_lowercase();
+    let t = text
+        .trim()
+        .to_lowercase()
+        .replace("minutes", "m")
+        .replace("minute", "m")
+        .replace("mins", "m")
+        .replace("min", "m")
+        .replace("hours", "h")
+        .replace("hour", "h")
+        .replace("hrs", "h")
+        .replace("hr", "h");
     if t.is_empty() {
         return Some(0.);
     }

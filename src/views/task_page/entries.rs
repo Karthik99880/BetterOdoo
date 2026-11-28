@@ -332,7 +332,7 @@ impl EntryEditor {
         });
         cx.observe(&picker, |_, _, cx| cx.notify()).detach();
         let name = field("What did you do?", item.name.clone(), cx);
-        let hours = field("0h", hours_text(item.hours), cx);
+        let hours = field("e.g. 1h 30m", hours_text(item.hours), cx);
         cx.observe(&hours, |_, _, cx| cx.notify()).detach();
         Draft {
             uid,
@@ -613,7 +613,7 @@ impl EntryEditor {
                             .items_center()
                             .gap(px(10.))
                             .child(head(None, "Sub-task", false))
-                            .child(head(Some(84.), "Hours", false))
+                            .child(head(Some(84.), "Time", false))
                             .child(head(Some(148.), "Date", false))
                             .child(head(Some(40.), "Done", true))
                             .child(div().flex_none().w(px(28.))),
