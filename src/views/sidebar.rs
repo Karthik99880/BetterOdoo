@@ -25,6 +25,7 @@ pub enum SidebarEvent {
     Employees,
     Settings,
     Search,
+    Drafts,
 }
 
 pub struct Sidebar {
@@ -200,6 +201,7 @@ impl Render for Sidebar {
             let store = self.store.read(cx);
             (store.tasks.len(), store.projects(), store.people().len())
         };
+        let drafts = crate::mcp::drafts::count();
         let current = self.list.read(cx).project().cloned();
         let shortcuts = self.shortcuts;
         let key = if cfg!(target_os = "macos") {
@@ -265,6 +267,16 @@ impl Render for Sidebar {
                         cx.listener(|_, _: &ClickEvent, _, cx| cx.emit(SidebarEvent::Employees)),
                     ),
             )
+            .when(drafts > 0, |d| {
+                d.child(
+                    NavItem::new("nav-drafts", "Agent drafts")
+                        .icon("sparkle")
+                        .child(muted(drafts.to_string()))
+                        .on_click(
+                            cx.listener(|_, _: &ClickEvent, _, cx| cx.emit(SidebarEvent::Drafts)),
+                        ),
+                )
+            })
             .child(
                 div()
                     .px(px(10.))

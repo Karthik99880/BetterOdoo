@@ -13,6 +13,7 @@ mod format;
 mod html;
 mod input;
 mod logging;
+mod mcp;
 mod odoo;
 mod ollama;
 mod scale;
@@ -157,6 +158,28 @@ impl BetterOdoo {
             cx.observe_window_bounds(window, |_, _, cx| cx.notify())
                 .detach();
         }
+        // Agents can change data through the MCP server; reload what the window shows.
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(1500))
+                    .await;
+                let (data, drafts) = (mcp::take_dirty(), mcp::drafts::take_changed());
+                if (data || drafts)
+                    && this
+                        .update(cx, |this, cx| {
+                            if data {
+                                this.store.update(cx, |s, cx| s.reload(cx));
+                            }
+                            cx.notify()
+                        })
+                        .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
         let mut me = Self {
             focus,
             store,
@@ -227,6 +250,7 @@ impl BetterOdoo {
     }
 
     fn open(&mut self, odoo: Arc<Odoo>, window: &mut Window, cx: &mut Context<Self>) {
+        mcp::set_odoo(Some(odoo.clone()));
         self.connect = None;
         self.store.update(cx, |s, cx| s.connect(odoo, cx));
         window.focus(&self.focus, cx);
@@ -235,6 +259,8 @@ impl BetterOdoo {
 
     fn sign_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         log::info!("signed out");
+        mcp::set_odoo(None);
+        mcp::drafts::clear();
         cx.delete_credentials(KEYCHAIN).detach();
         self.store.update(cx, |s, cx| s.disconnect(cx));
         self.list.update(cx, |l, _| l.reset());
@@ -369,6 +395,20 @@ impl BetterOdoo {
         cx.notify();
     }
 
+    fn open_drafts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = mcp::drafts::first_parent() else {
+            return;
+        };
+        if self.store.read(cx).task(id).is_some() {
+            self.open_page(id, window, cx);
+        } else {
+            self.store.update(cx, |s, cx| {
+                s.status = "That task isn’t loaded yet. Try again after syncing.".into();
+                cx.notify();
+            });
+        }
+    }
+
     fn on_todos(
         &mut self,
         _: &Entity<TodosView>,
@@ -459,6 +499,7 @@ impl BetterOdoo {
             SidebarEvent::Todos => self.open_todos(window, cx),
             SidebarEvent::Timesheets => self.open_timesheets(window, cx),
             SidebarEvent::Employees => self.open_employees(window, cx),
+            SidebarEvent::Drafts => self.open_drafts(window, cx),
             SidebarEvent::Search => {
                 if self.page.is_none() {
                     self.close_settings(window, cx);
@@ -617,6 +658,7 @@ impl Render for BetterOdoo {
 
 fn main() {
     logging::init();
+    mcp::start();
     gpui_platform::application()
         .with_assets(assets::Assets)
         .run(|cx: &mut App| {
