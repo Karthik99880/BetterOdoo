@@ -1,4 +1,6 @@
 pub mod about;
+pub mod agents;
+pub mod agents_advanced;
 pub mod connect;
 pub mod diagnostics;
 pub mod employees;

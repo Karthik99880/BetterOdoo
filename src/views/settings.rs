@@ -1,4 +1,6 @@
-use super::{about::About, diagnostics::Diagnostics};
+use super::{
+    about::About, agents::Agents, agents_advanced::AgentsAdvanced, diagnostics::Diagnostics,
+};
 use crate::components::{Avatar, Button, Card, Field, Panel, Radio, Section, Tint, Variant, tag};
 use crate::input::{InputEvent, TextInput};
 use crate::ollama::{self, Model};
@@ -56,6 +58,8 @@ pub struct SettingsView {
     profile_notice: Option<(SharedString, bool)>,
     about: Entity<About>,
     diagnostics: Entity<Diagnostics>,
+    agents: Entity<Agents>,
+    agents_advanced: Entity<AgentsAdvanced>,
 }
 
 impl EventEmitter<SettingsEvent> for SettingsView {}
@@ -81,6 +85,8 @@ impl SettingsView {
             profile_notice: None,
             about: cx.new(|_| About::new()),
             diagnostics: cx.new(|_| Diagnostics::new()),
+            agents: cx.new(|cx| Agents::new(window, cx)),
+            agents_advanced: cx.new(|_| AgentsAdvanced::new()),
         };
         view.refresh(cx);
         view
@@ -679,6 +685,20 @@ impl Render for SettingsView {
                         .children(self.progress())
                         .children(notice)
                         .child(self.catalogue(cx)),
+                    )
+                    .child(
+                        Section::new(
+                            "Agents (MCP)",
+                            "Let coding agents such as Claude Code read and update your tasks through a local MCP server.",
+                        )
+                        .child(self.agents.clone()),
+                    )
+                    .child(
+                        Section::new(
+                            "Agents: advanced",
+                            "Choose which tools agents can call, and keep people’s details out of what they see.",
+                        )
+                        .child(self.agents_advanced.clone()),
                     )
                     .child(
                         Section::new(
