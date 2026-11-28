@@ -15,7 +15,7 @@ mod tabs;
 pub use basics::{OnClick, OnPress, icon, kbd, popover, tag};
 pub use button::{Button, Variant};
 pub use calendar::{DatePicker, DatePickerEvent};
-pub use check::{Checkbox, Radio};
+pub use check::{CheckRow, Checkbox, Radio};
 pub use chip::Chip;
 pub use field::Field;
 pub use floating::{Floating, MenuHeader, MenuRow};

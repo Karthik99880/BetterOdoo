@@ -36,7 +36,11 @@ const ICONS: &[(&str, &[u8])] = icons!(
     "window-maximize",
     "window-restore",
     "window-close",
-    "github"
+    "github",
+    "agent-claude",
+    "agent-codex",
+    "agent-cursor",
+    "agent-opencode"
 );
 
 const LOGO: &[u8] = include_bytes!("../assets/logo/icon-512.png");
