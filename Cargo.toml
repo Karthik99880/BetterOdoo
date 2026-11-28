@@ -8,6 +8,7 @@ gpui = { git = "https://github.com/zed-industries/zed", rev = "ed8dc1b6ca115f3ce
 gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "ed8dc1b6ca115f3ce70117ebb448dfb61ea030bf", default-features = false, features = ["font-kit", "wayland", "x11"] }
 ureq = { version = "3", features = ["json", "cookies"] }
 serde_json = "1"
+base64 = "0.23"
 anyhow = "1"
 unicode-segmentation = "1"
 log = "0.4"

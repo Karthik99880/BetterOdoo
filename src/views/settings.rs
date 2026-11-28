@@ -4,6 +4,7 @@ use super::{
 use crate::components::{Avatar, Button, Card, Field, Panel, Radio, Section, Tint, Variant, tag};
 use crate::input::{InputEvent, TextInput};
 use crate::ollama::{self, Model};
+use crate::odoo::Odoo;
 use crate::scale::px;
 use crate::settings;
 use crate::theme::*;
@@ -60,6 +61,7 @@ pub struct SettingsView {
     diagnostics: Entity<Diagnostics>,
     agents: Entity<Agents>,
     agents_advanced: Entity<AgentsAdvanced>,
+    odoo: Option<Arc<Odoo>>,
 }
 
 impl EventEmitter<SettingsEvent> for SettingsView {}
@@ -68,6 +70,7 @@ impl SettingsView {
     pub fn new(
         workspace: SharedString,
         server: SharedString,
+        odoo: Option<Arc<Odoo>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -87,6 +90,7 @@ impl SettingsView {
             diagnostics: cx.new(|_| Diagnostics::new()),
             agents: cx.new(|cx| Agents::new(window, cx)),
             agents_advanced: cx.new(|_| AgentsAdvanced::new()),
+            odoo,
         };
         view.refresh(cx);
         view
@@ -132,6 +136,34 @@ impl SettingsView {
         self.profile_notice = Some(("Reverted to the default M symbol.".into(), false));
         window.refresh();
         cx.notify();
+    }
+
+    fn load_odoo_avatar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(odoo) = self.odoo.clone() else {
+            self.profile_notice = Some(("Connect to Odoo before loading your photo.".into(), true));
+            cx.notify();
+            return;
+        };
+        self.profile_notice = Some(("Loading your Odoo profile photo…".into(), false));
+        cx.notify();
+        cx.spawn_in(window, async move |this, cx| {
+            let result = cx.background_executor().spawn(async move {
+                let Some(bytes) = odoo.profile_photo().map_err(|e| e.to_string())? else {
+                    return Err("Odoo doesn’t have a profile photo for this account.".to_string());
+                };
+                settings::set_profile_avatar_bytes(&bytes)
+            }).await;
+            this.update_in(cx, |this, window, cx| {
+                this.profile_notice = Some(match result {
+                    Ok(()) => {
+                        window.refresh();
+                        ("Your Odoo photo is now displayed and saved on this device.".into(), false)
+                    }
+                    Err(e) => (e.into(), true),
+                });
+                cx.notify();
+            }).ok();
+        }).detach();
     }
 
     fn profile(&self, cx: &mut Context<Self>) -> Panel {
@@ -207,6 +239,13 @@ impl SettingsView {
                                         )),
                                 )
                             })
+                            .child(
+                                Button::new("avatar-from-odoo", "Load from Odoo")
+                                    .variant(Variant::Secondary)
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        this.load_odoo_avatar(window, cx)
+                                    })),
+                            )
                             .child(
                                 Button::new(
                                     "avatar-upload",
