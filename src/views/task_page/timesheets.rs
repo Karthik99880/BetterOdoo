@@ -35,7 +35,10 @@ impl TimesheetTab {
         let input = |placeholder: &'static str, cx: &mut Context<Self>| {
             cx.new(|cx| TextInput::new(placeholder, cx))
         };
-        let (name, hours) = (input("What did you work on?", cx), input("1h 30m", cx));
+        let (name, hours) = (
+            input("What did you work on?", cx),
+            input("1h 30m or 45 mins", cx),
+        );
         let root_for_cal = root.clone();
         let day = cx.new(|cx| {
             DatePicker::new(
@@ -90,7 +93,7 @@ impl TimesheetTab {
             return;
         };
         let Some(h) = parse_hours(self.hours.read(cx).text()).filter(|h| *h > 0.) else {
-            return self.notice("enter the hours, like 1.5 or 1h 30m", cx);
+            return self.notice("enter time like 45 mins, 1.5, or 1h 30m", cx);
         };
         let day = self
             .day
