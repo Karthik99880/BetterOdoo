@@ -925,6 +925,14 @@ mod tests {
     }
 
     #[test]
+    fn privacy_mode_preserves_numeric_subtask_assignee_ids() {
+        let mut arguments = json!({"assignee_ids": [51]});
+        privacy::restore(&mut arguments);
+
+        assert_eq!(work_item_assignees(&arguments).unwrap(), vec![51]);
+    }
+
+    #[test]
     fn turns_html_into_plain_text() {
         assert_eq!(
             plain_text("<p>Fix &amp; ship</p><p>Second<br>line</p>"),
