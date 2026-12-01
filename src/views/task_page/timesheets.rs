@@ -110,6 +110,7 @@ impl TimesheetTab {
             hours: h,
             date: day,
             done: false,
+            user_ids: Vec::new(),
         };
         cx.emit(ChildEvent::Notice("".into()));
         self.name.update(cx, |i, cx| i.set_text("", cx));

@@ -235,6 +235,7 @@ impl TimesheetsView {
             hours: h,
             date: day,
             done: false,
+            user_ids: Vec::new(),
         };
         self.notice = None;
         self.work_name.update(cx, |i, cx| i.set_text("", cx));

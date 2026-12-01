@@ -103,6 +103,7 @@ impl SubtaskList {
             hours: 0.,
             date: date::iso(today),
             done: false,
+            user_ids: Vec::new(),
         };
         self.quick.update(cx, |q, cx| q.set_text("", cx));
         let job = self

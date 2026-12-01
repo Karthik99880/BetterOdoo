@@ -12,6 +12,7 @@ BetterOdoo is the user's own Odoo client. These tools act as the signed-in user,
 - `search_tasks` returns every matching task flat, each with `parent_id`. Pass `top_level_only: true` for root tasks, or `parent_id: N` for the direct children of task N. `get_task` returns a task together with its direct sub-tasks.
 - Create one sub-task with `create_task` and `parent_id`. Create several at once, optionally with hours worked, with `add_subtasks`.
 - To only suggest sub-tasks, use `propose_subtasks`. The user sees them on the parent task in BetterOdoo and edits, accepts or discards them; nothing is created until they accept. It works even when changes are off, and it is the safer choice unless the user told you to create them.
+- Each sub-task in `propose_subtasks` or `add_subtasks` can include `assignee_ids` (Odoo user ids). In a proposal, the user can review and edit these ids before accepting. If omitted or empty, BetterOdoo assigns the sub-task to the signed-in user.
 - Move a task under another, or back to the top level, with `update_task` and `parent_id` (use 0 for top level).
 - Completing a parent does not complete its sub-tasks, and the reverse. Close each one yourself.
 - A task with no project and no parent is one of the user's private To-Dos. `create_task` without `project_id` or `parent_id` makes one.

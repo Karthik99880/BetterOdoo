@@ -54,6 +54,7 @@ pub struct WorkItem {
     pub hours: f64,
     pub date: String,
     pub done: bool,
+    pub user_ids: Vec<i64>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -642,7 +643,11 @@ impl Odoo {
                     "name": i.name,
                     "parent_id": parent.id,
                     "project_id": parent.project_id,
-                    "user_ids": [[6, 0, [self.uid]]],
+                    "user_ids": [[6, 0, if i.user_ids.is_empty() {
+                        vec![self.uid]
+                    } else {
+                        i.user_ids.clone()
+                    }]],
                 })
             })
             .collect();
