@@ -42,6 +42,10 @@ fn closed(state: &str) -> bool {
 }
 
 impl Store {
+    pub fn odoo(&self) -> Option<Arc<Odoo>> {
+        self.odoo.clone()
+    }
+
     pub fn new() -> Self {
         Self {
             odoo: None,

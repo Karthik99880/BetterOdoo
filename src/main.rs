@@ -316,8 +316,8 @@ impl BetterOdoo {
 
     fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let store = self.store.read(cx);
-        let (workspace, version) = (store.workspace.clone(), store.version.clone());
-        let view = cx.new(|cx| SettingsView::new(workspace, version, window, cx));
+        let (workspace, version, odoo) = (store.workspace.clone(), store.version.clone(), store.odoo());
+        let view = cx.new(|cx| SettingsView::new(workspace, version, odoo, window, cx));
         cx.subscribe_in(&view, window, Self::on_settings).detach();
         self.settings = Some(view);
         self.sidebar

@@ -333,6 +333,30 @@ impl Odoo {
         }))
     }
 
+    pub fn profile_photo(&self) -> Result<Option<Vec<u8>>> {
+        let rows = self.call(
+            "res.users",
+            "read",
+            json!({"ids": [self.uid], "fields": ["image_1920"]}),
+        )?;
+        let Some(encoded) = rows
+            .as_array()
+            .and_then(|rows| rows.first())
+            .and_then(|row| row["image_1920"].as_str())
+            .filter(|encoded| !encoded.is_empty())
+        else {
+            return Ok(None);
+        };
+        if encoded.len() > 21 * 1024 * 1024 {
+            return Err(anyhow!("Odoo profile photo is larger than the 15 MB limit."));
+        }
+        use base64::Engine;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .map_err(|e| anyhow!("Odoo returned an invalid profile photo: {e}"))?;
+        Ok((!bytes.is_empty()).then_some(bytes))
+    }
+
     pub fn workspace(&self) -> String {
         subdomain(&self.url)
     }

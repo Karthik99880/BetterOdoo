@@ -83,14 +83,21 @@ pub fn profile_avatar() -> Option<Arc<Image>> {
 
 pub fn set_profile_avatar(src: &Path) -> Result<(), String> {
     let bytes = fs::read(src).map_err(|e| format!("Couldn’t read image: {e}"))?;
+    set_profile_avatar_inner(&bytes, src.extension().and_then(|e| e.to_str()))
+}
+
+pub fn set_profile_avatar_bytes(bytes: &[u8]) -> Result<(), String> {
+    set_profile_avatar_inner(bytes, None)
+}
+
+fn set_profile_avatar_inner(bytes: &[u8], ext: Option<&str>) -> Result<(), String> {
     if bytes.is_empty() {
         return Err("That file is empty.".into());
     }
     if bytes.len() > MAX_AVATAR_BYTES {
         return Err("Image is too large (max 15 MB).".into());
     }
-    let ext = src.extension().and_then(|e| e.to_str());
-    let format = detect_image_format(&bytes, ext)
+    let format = detect_image_format(bytes, ext)
         .ok_or_else(|| "Unsupported image format. Choose a PNG, JPG, WebP, or GIF.".to_string())?;
 
     let target = path(&format!("avatar.{}", format.extension()))
@@ -105,9 +112,9 @@ pub fn set_profile_avatar(src: &Path) -> Result<(), String> {
             fs::remove_file(old).ok();
         }
     }
-    fs::write(&target, &bytes).map_err(|e| format!("Couldn’t save image: {e}"))?;
+    fs::write(&target, bytes).map_err(|e| format!("Couldn’t save image: {e}"))?;
 
-    let image = Arc::new(Image::from_bytes(format, bytes));
+    let image = Arc::new(Image::from_bytes(format, bytes.to_vec()));
     if let Ok(mut slot) = avatar_slot().write() {
         *slot = Some(image);
     }
