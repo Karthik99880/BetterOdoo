@@ -90,7 +90,7 @@ impl Agents {
         self.row()
             .child(Self::labelled(
                 "Your agent",
-                "Click an agent to copy the command that adds this server to it.",
+                "Click an agent to copy the setup for adding this server.",
                 MUTED,
             ))
             .children(Agent::ALL.into_iter().enumerate().map(|(i, agent)| {

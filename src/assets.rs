@@ -40,7 +40,8 @@ const ICONS: &[(&str, &[u8])] = icons!(
     "agent-claude",
     "agent-codex",
     "agent-cursor",
-    "agent-opencode"
+    "agent-opencode",
+    "agent-antigravity"
 );
 
 const LOGO: &[u8] = include_bytes!("../assets/logo/icon-512.png");

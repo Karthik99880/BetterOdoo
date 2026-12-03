@@ -7,10 +7,17 @@ pub enum Agent {
     Codex,
     Cursor,
     OpenCode,
+    Antigravity,
 }
 
 impl Agent {
-    pub const ALL: [Agent; 4] = [Agent::Claude, Agent::Codex, Agent::Cursor, Agent::OpenCode];
+    pub const ALL: [Agent; 5] = [
+        Agent::Claude,
+        Agent::Codex,
+        Agent::Cursor,
+        Agent::OpenCode,
+        Agent::Antigravity,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -18,6 +25,7 @@ impl Agent {
             Agent::Codex => "Codex",
             Agent::Cursor => "Cursor",
             Agent::OpenCode => "OpenCode",
+            Agent::Antigravity => "Antigravity",
         }
     }
 
@@ -27,6 +35,7 @@ impl Agent {
             Agent::Codex => "agent-codex",
             Agent::Cursor => "agent-cursor",
             Agent::OpenCode => "agent-opencode",
+            Agent::Antigravity => "agent-antigravity",
         }
     }
 
@@ -39,6 +48,9 @@ impl Agent {
                 "Copied the Cursor install command. Paste it into a terminal and confirm in Cursor."
             }
             Agent::OpenCode => "Copied the OpenCode config. Merge it into your opencode.json.",
+            Agent::Antigravity => {
+                "Copied the Antigravity config. Merge it into mcp_config.json, then reload MCP servers."
+            }
         }
     }
 
@@ -73,6 +85,11 @@ impl Agent {
                 "headers": {"Authorization": auth},
                 "oauth": false,
                 "enabled": true,
+            }}}))
+            .unwrap_or_default(),
+            Agent::Antigravity => serde_json::to_string_pretty(&json!({"mcpServers": {"betterodoo": {
+                "serverUrl": url,
+                "headers": {"Authorization": auth},
             }}}))
             .unwrap_or_default(),
         }
@@ -147,6 +164,9 @@ mod tests {
                 .contains("http://127.0.0.1:39701/mcp")
         );
         assert!(Agent::OpenCode.command(&c).contains("\"type\": \"remote\""));
+        let antigravity = Agent::Antigravity.command(&c);
+        assert!(antigravity.contains("\"serverUrl\": \"http://127.0.0.1:39701/mcp\""));
+        assert!(antigravity.contains(&format!("Bearer {}", c.token)));
     }
 
     #[test]
@@ -154,14 +174,27 @@ mod tests {
         let cmd = Agent::Cursor.command(&cfg());
         let link = cmd
             .split('"')
-            .nth(1)
-            .filter(|l| {
-                l.starts_with(
+            .find(|part| {
+                part.starts_with(
                     "cursor://anysphere.cursor-deeplink/mcp/install?name=betterodoo&config=",
                 )
             })
             .expect("a deep link");
         let coded = link.split("config=").nth(1).unwrap();
         assert!(!coded.contains(['+', '/', '=']));
+    }
+
+    #[test]
+    fn antigravity_config_matches_its_shared_remote_mcp_schema() {
+        let config: serde_json::Value =
+            serde_json::from_str(&Agent::Antigravity.command(&cfg())).expect("valid JSON config");
+        assert_eq!(
+            config["mcpServers"]["betterodoo"]["serverUrl"],
+            "http://127.0.0.1:39701/mcp"
+        );
+        assert_eq!(
+            config["mcpServers"]["betterodoo"]["headers"]["Authorization"],
+            format!("Bearer {}", cfg().token)
+        );
     }
 }

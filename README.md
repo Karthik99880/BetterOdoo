@@ -60,7 +60,11 @@ service. By default it expects Ollama at `http://localhost:11434/v1`; set
 
 Open Settings and find the Agents section. Turn on "Let coding agents connect"
 and the app starts an MCP server on `127.0.0.1`, protected by a bearer token.
-Pick your agent under "Agent command" to copy a ready-made setup command.
+Pick your agent under "Agent command" to copy its setup. For Antigravity,
+merge the copied JSON into its shared `mcp_config.json` (used by both the App
+and IDE), then reload MCP servers. The config is under your home directory:
+`~/.gemini/config/mcp_config.json` on macOS/Linux or
+`%USERPROFILE%\.gemini\config\mcp_config.json` on Windows.
 
 - **Reads only by default.** "Allow agents to make changes" is off until you
   turn it on.
